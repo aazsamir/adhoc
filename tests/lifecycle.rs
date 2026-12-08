@@ -889,6 +889,88 @@ fn unknown_commands_and_bad_map_entries_are_rejected() {
     assert_eq!(code, 1);
 }
 
+// --- control socket ---------------------------------------------------------
+
+#[test]
+fn the_control_socket_starts_stops_and_restarts_services() {
+    if !python_available() {
+        eprintln!("skipping: python3 is not available");
+        return;
+    }
+
+    let dir = scratch_dir("ctl");
+    let site = make_site(&dir, "ctl", "ctl");
+    let record = dir.join("starts.log");
+
+    let listen = free_port();
+    let app_port = free_port();
+    let command = http_app_command(app_port, &site, &record);
+    let socket = dir.join("control.sock");
+
+    let config = format!(
+        r#"log_dir: {logs}
+control_socket: {socket}
+services:
+  - name: web
+    listen: 127.0.0.1:{listen}
+    internal_port: {app_port}
+    command: {command}
+    isolation: port
+    idle_timeout: 0
+    startup_timeout: 20s
+    stop_timeout: 2s
+"#,
+        logs = dir.join("logs").display(),
+        socket = socket.display(),
+        listen = listen,
+        app_port = app_port,
+        command = yaml_list(&command),
+    );
+
+    let mut launcher = Launcher::start(&config, &dir);
+    // Not wait_for_listen: probing the listen port with a TCP connect is what
+    // triggers a lazy start. Wait for the control socket log line instead.
+    launcher.wait_for_log("control socket");
+    wait_until("the control socket", TIMEOUT, || socket.exists());
+
+    let config_path = dir.join("adhoc.yaml");
+    let ctl = |args: &[&str]| -> (i32, String) {
+        let mut full = vec!["ctl", "--config", config_path.to_str().unwrap()];
+        full.extend_from_slice(args);
+        run_cli(&full)
+    };
+
+    // The service exists but is not running yet.
+    let (code, output) = ctl(&["status"]);
+    assert_eq!(code, 0, "{output}");
+    assert!(output.contains("web\tstopped"), "{output}");
+
+    // start brings it up, restart replaces the process, stop brings it down.
+    let (code, output) = ctl(&["start", "web"]);
+    assert_eq!(code, 0, "{output}");
+    assert!(port_is_open(app_port), "{output}");
+    assert_eq!(count_lines(&record), 1);
+
+    let (code, output) = ctl(&["restart", "web"]);
+    assert_eq!(code, 0, "{output}");
+    assert!(port_is_open(app_port), "{output}");
+    assert_eq!(count_lines(&record), 2, "restart must start a fresh app");
+
+    let (code, output) = ctl(&["stop", "web"]);
+    assert_eq!(code, 0, "{output}");
+    wait_until("the app to be stopped", TIMEOUT, || !port_is_open(app_port));
+
+    // Errors fail the command and name the problem.
+    let (code, output) = ctl(&["restart", "ghost"]);
+    assert_ne!(code, 0);
+    assert!(output.contains("no such service"), "{output}");
+
+    let (code, _) = run_cli(&["ctl"]);
+    assert_eq!(code, 2, "ctl without a request must print usage");
+
+    launcher.check_alive();
+}
+
 // --- small helpers used above -----------------------------------------------
 
 fn make_site(dir: &Path, name: &str, body: &str) -> PathBuf {

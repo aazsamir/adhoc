@@ -1,5 +1,8 @@
 log_dir: logs
 
+# Uncomment to let `adhoc ctl restart <name>` drive the running launcher.
+# control_socket: ~/.config/adhoc/control.sock
+
 services:
   - name: web
     listen: 127.0.0.1:8080        # a string, or a list ("host:port=appport" to remap)

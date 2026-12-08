@@ -142,6 +142,7 @@ mod tests {
         Config {
             log_dir: String::new(),
             services,
+            ..Default::default()
         }
     }
 

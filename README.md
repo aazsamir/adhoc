@@ -46,6 +46,7 @@ whole control group on stop, so all child apps die with it.
 
 ```yaml
 log_dir: logs
+control_socket: ~/.config/adhoc/control.sock   # off when unset; see below
 
 services:
   - name: web
@@ -68,6 +69,30 @@ services:
 
 - `{port}` is replaced with the app port in `command` and `env` values.
 - Durations: `30s`, `1h30m`, `250ms`, or bare seconds. Unknown keys are rejected.
+
+### Control socket (`adhoc ctl`)
+
+Set `control_socket` to a Unix socket path (`~` is expanded, the parent
+directory is created, the socket is mode 0600) and a running launcher can be
+driven from the CLI:
+
+```bash
+adhoc ctl status                 # name, state, pid, idle_timeout per service
+adhoc ctl start web              # cold-start a service without a client
+adhoc ctl stop web               # stop it now, no waiting for idle_timeout
+adhoc ctl restart llama.cpp      # stop + fresh start, waits until ready
+```
+
+`adhoc ctl` reads the socket path from the config it finds (`--config`,
+default `adhoc.yaml`); `--socket <path>` overrides. Exit code is 0 on
+`ok ...`, 1 on `err ...` or connection failure, so it scripts fine:
+
+```bash
+adhoc ctl restart mediamtx || journalctl --user -u adhoc -n 50
+```
+
+Stale socket files are removed at startup; an `adhoc` that exits leaves the
+file behind, which the next start cleans up.
 
 ### Multiple ports
 

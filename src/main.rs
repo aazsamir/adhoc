@@ -6,7 +6,7 @@
 
 use std::process::ExitCode;
 
-use adhoc::commands::{example, run, verify};
+use adhoc::commands::{ctl, example, run, verify};
 use adhoc::netns::{dialer_child, spawn};
 
 fn main() -> ExitCode {
@@ -23,6 +23,7 @@ fn main() -> ExitCode {
         }
         Some("run") => run::cmd_run(&args[1..]),
         Some("verify") => verify::cmd_verify(&args[1..]),
+        Some("ctl") => ctl::cmd_ctl(&args[1..]),
         Some("example") => {
             example::cmd_example();
             0
@@ -51,7 +52,12 @@ fn usage() {
 usage:
   adhoc run    --config <file.yaml>    start the launcher
   adhoc verify --config <file.yaml>    check the config and this machine
+  adhoc ctl    <command> [name]        talk to a running launcher, e.g.
+                                       adhoc ctl restart llama.cpp
   adhoc example                        print an example config
+
+The launcher listens for `adhoc ctl` on the config's control_socket (a Unix
+socket path); without that key the control interface is off.
 
 Every service gets a host port. The first connection to that port spawns the app
 in its own network namespace, proxies the connection to it, and after

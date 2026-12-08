@@ -68,6 +68,12 @@ pub enum LogMode {
 pub struct Config {
     #[serde(default)]
     pub log_dir: String,
+
+    /// Path of the Unix socket `adhoc ctl` talks to. Empty disables the
+    /// control interface entirely.
+    #[serde(default)]
+    pub control_socket: String,
+
     #[serde(default)]
     pub services: Vec<ServiceConfig>,
 }
@@ -399,6 +405,7 @@ mod tests {
         Config {
             log_dir: String::new(),
             services,
+            ..Default::default()
         }
     }
 

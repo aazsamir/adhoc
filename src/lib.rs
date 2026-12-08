@@ -37,6 +37,7 @@ pub mod app;
 pub mod cli;
 pub mod commands;
 pub mod config;
+pub mod control;
 pub mod log;
 pub mod netns;
 pub mod program;

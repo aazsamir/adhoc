@@ -27,6 +27,7 @@ src/
 │   ├── port.rs         isolation: port   (none)
 │   └── netns.rs        isolation: netns  (private loopback)
 ├── proxy.rs          io::copy in both directions
+├── control/          the control socket: `adhoc ctl restart web` talks here
 │
 ├── netns/            ── the hard half: one network namespace per service ──
 │   ├── mod.rs          what the pieces are, in reading order

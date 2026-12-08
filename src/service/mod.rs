@@ -145,6 +145,16 @@ impl Service {
         self.state.get() == State::Running
     }
 
+    /// The lifecycle state as a word, for `adhoc ctl status`.
+    pub fn state_name(&self) -> &'static str {
+        match self.state.get() {
+            State::Stopped => "stopped",
+            State::Starting => "starting",
+            State::Running => "running",
+            State::Stopping => "stopping",
+        }
+    }
+
     /// The app's pid, or 0 when it is not running.
     pub fn pid(&self) -> i32 {
         lock(&self.lifecycle)
@@ -180,6 +190,16 @@ impl Service {
             return Ok(());
         }
         self.start(&mut lifecycle)
+    }
+
+    /// Stops whatever is running and starts a fresh instance, then returns
+    /// once it accepts connections. Used by `adhoc ctl restart`.
+    pub fn restart(self: &Arc<Self>) -> Result<()> {
+        {
+            let mut lifecycle = lock(&self.lifecycle);
+            self.stop_process(&mut lifecycle);
+        }
+        self.ensure_running()
     }
 
     fn start(self: &Arc<Self>, lifecycle: &mut Lifecycle) -> Result<()> {
@@ -355,6 +375,13 @@ impl Service {
             "idle, stopping",
             idle_for = crate::config::Duration::from_millis(idle_for)
         );
+        self.stop_process(&mut lifecycle);
+    }
+
+    /// Stops the app right now, keeping the log file open for a later start.
+    /// Used by `adhoc ctl stop`.
+    pub fn stop(&self) {
+        let mut lifecycle = lock(&self.lifecycle);
         self.stop_process(&mut lifecycle);
     }
 

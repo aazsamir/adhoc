@@ -21,6 +21,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 
 use crate::config::Config;
+use crate::control;
 use crate::log::Logger;
 use crate::service::Service;
 use crate::sys::proc::{install_signal_handlers, shutdown_requested};
@@ -100,6 +101,7 @@ pub fn bind(cfg: &Config) -> Result<Vec<ReservedListener>> {
 
 pub struct App {
     services: Vec<Arc<Service>>,
+    control_socket: String,
     log: Logger,
 }
 
@@ -113,6 +115,7 @@ impl App {
 
         Ok(App {
             services,
+            control_socket: cfg.control_socket.clone(),
             log: log.clone(),
         })
     }
@@ -122,6 +125,16 @@ impl App {
         self.log_listeners(&listeners);
 
         install_signal_handlers();
+
+        // The control socket must be up before anything can ask for it; a bind
+        // failure is fatal, like a port conflict.
+        if !self.control_socket.is_empty() {
+            control::spawn(
+                &self.control_socket,
+                self.services.clone(),
+                self.log.clone(),
+            )?;
+        }
 
         let accept_loops: Vec<_> = listeners
             .into_iter()
@@ -261,6 +274,7 @@ mod tests {
         Config {
             log_dir: String::new(),
             services,
+            ..Default::default()
         }
     }
 
@@ -305,6 +319,7 @@ mod tests {
         let cfg = Config {
             log_dir: dir.display().to_string(),
             services: vec![service],
+            ..Default::default()
         };
 
         let app = App::new(&cfg, &Logger::new(false)).unwrap();
